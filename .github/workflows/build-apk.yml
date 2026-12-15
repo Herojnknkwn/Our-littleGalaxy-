@@ -61,12 +61,18 @@ jobs:
 
       - name: Build APK
         run: |
-          chmod +x gradlew || true
-          ./gradlew --no-daemon assembleDebug
+          echo "Project dir: $(pwd)"
+          ls -la
+          if [ -f "./gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug
+          else
+            echo "gradlew not found, falling back to system gradle"
+            gradle --no-daemon assembleDebug
+          fi
         working-directory: ${{ env.PROJECT_DIR }}
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: OurLittleGalaxy-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
