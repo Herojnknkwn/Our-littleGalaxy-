@@ -1,3 +1,4 @@
+name: Build Our Little Galaxy APK
 
 on:
   workflow_dispatch:
@@ -18,7 +19,6 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
 
       - name: Install SDK Packages
         run: |
