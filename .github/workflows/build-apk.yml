@@ -1,4 +1,3 @@
-name: Build Our Little Galaxy APK
 
 on:
   workflow_dispatch:
@@ -19,128 +18,47 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '16.0'
 
       - name: Install SDK Packages
         run: |
-          yes | sdkmanager --sdk_root=${ANDROID_SDK_ROOT:-$ANDROID_HOME} \
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | sdkmanager --sdk_root="$SDK_ROOT" \
             "cmdline-tools;latest" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Extract Website
+      - name: Extract Android Project
         run: |
-          mkdir website
-          unzip -q OurLittleGalaxy_Android_Project.zip -d website
-          mkdir -p app/src/main/assets
-          cp website/index.html app/src/main/assets/index.html
+          mkdir -p project
+          unzip -q OurLittleGalaxy_Android_Project.zip -d project
 
-      - name: Create Gradle Project
-        run: |
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "OurLittleGalaxy"
-          include(":app")
-          EOF
+          PROJECT_FILE=$(find project \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -print -quit)
 
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "settings.gradle or settings.gradle.kts not found"
+            exit 1
+          fi
 
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          android {
-              namespace 'com.ourlittlegalaxy.app'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.ourlittlegalaxy.app'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-          EOF
-
-          mkdir -p app/src/main/java/com/ourlittlegalaxy/app
-
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:label="Our Little Galaxy"
-                  android:usesCleartextTraffic="true">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > app/src/main/java/com/ourlittlegalaxy/app/MainActivity.java <<'EOF'
-          package com.ourlittlegalaxy.app;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-
-          public class MainActivity extends Activity {
-              WebView web;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
-                  web.getSettings().setDomStorageEnabled(true);
-                  web.setWebViewClient(new WebViewClient());
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (web.canGoBack()) web.goBack();
-                  else super.onBackPressed();
-              }
-          }
-          EOF
-
-      - name: Build APK
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Assemble APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build APK
+        run: |
+          chmod +x gradlew || true
+          ./gradlew --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: OurLittleGalaxy-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
