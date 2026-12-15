@@ -62,29 +62,26 @@ jobs:
       - name: Build APK
         run: |
           echo "Project dir: $(pwd)"
-          python3 -c '
-          import pathlib, re
-
-          root = pathlib.Path(".")
-          for f in root.rglob("build.gradle*"):
-              txt = f.read_text(encoding="utf-8", errors="ignore")
-              orig = txt
-              txt = re.sub(r"JavaVersion\.VERSION_1_8", "JavaVersion.VERSION_17", txt)
-              txt = re.sub(r"\"1\.8\"", "\"17\"", txt)
-              txt = re.sub(r"\x271\.8\x27", "\"17\"", txt)
-              txt = re.sub(r"jvmTarget\s*=\s*[\x27\"]1\.8[\x27\"]", "jvmTarget = \"17\"", txt)
-              txt = re.sub(r"jvmTarget\.set\(JvmTarget\.JVM_1_8\)", "jvmTarget.set(JvmTarget.JVM_17)", txt)
-              if txt != orig:
-                  f.write_text(txt, encoding="utf-8")
-                  print("Updated JVM target to 17 in:", f)
-          '
+          cat << 'EOF' > /tmp/init.gradle
+          allprojects {
+              tasks.withType(JavaCompile).configureEach {
+                  sourceCompatibility = JavaVersion.VERSION_17.toString()
+                  targetCompatibility = JavaVersion.VERSION_17.toString()
+              }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions {
+                      jvmTarget = "17"
+                  }
+              }
+          }
+          EOF
 
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon --init-script /tmp/init.gradle assembleDebug
           else
             echo "gradlew not found, falling back to system gradle"
-            gradle --no-daemon assembleDebug
+            gradle --no-daemon --init-script /tmp/init.gradle assembleDebug
           fi
         working-directory: ${{ env.PROJECT_DIR }}
 
