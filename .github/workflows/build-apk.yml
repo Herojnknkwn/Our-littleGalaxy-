@@ -63,15 +63,34 @@ jobs:
         run: |
           echo "Project dir: $(pwd)"
           cat << 'EOF' > /tmp/init.gradle
-          allprojects {
-              tasks.withType(JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
-              }
-              afterEvaluate { project ->
+          gradle.projectsEvaluated {
+              allprojects { project ->
+                  if (project.hasProperty('android')) {
+                      def androidExt = project.extensions.findByName('android')
+                      if (androidExt != null && androidExt.hasProperty('compileOptions')) {
+                          androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                          androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                      }
+                  }
+
                   project.tasks.configureEach { task ->
-                      if (task.class.name.contains('KotlinCompile') && task.hasProperty('kotlinOptions')) {
-                          task.kotlinOptions.jvmTarget = '17'
+                      if (task.class.name.contains('JavaCompile')) {
+                          task.sourceCompatibility = '17'
+                          task.targetCompatibility = '17'
+                      }
+                      if (task.class.name.contains('KotlinCompile')) {
+                          if (task.hasProperty('kotlinOptions') && task.kotlinOptions.hasProperty('jvmTarget')) {
+                              task.kotlinOptions.jvmTarget = '17'
+                          }
+                          if (task.hasProperty('compilerOptions') && task.compilerOptions.hasProperty('jvmTarget')) {
+                              try {
+                                  def targetEnum = task.compilerOptions.jvmTarget.get().class.enumConstants.find { it.name() == 'JVM_17' }
+                                  if (targetEnum != null) {
+                                      task.compilerOptions.jvmTarget.set(targetEnum)
+                                  }
+                              } catch (ignored) {
+                              }
+                          }
                       }
                   }
               }
