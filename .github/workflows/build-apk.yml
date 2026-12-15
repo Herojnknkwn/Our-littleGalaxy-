@@ -63,24 +63,33 @@ jobs:
         run: |
           echo "Project dir: $(pwd)"
           cat << 'EOF' > /tmp/init.gradle
-          gradle.projectsEvaluated {
-              allprojects { project ->
-                  if (project.hasProperty('android')) {
-                      def androidExt = project.extensions.findByName('android')
+          allprojects { project ->
+              afterEvaluate { p ->
+                  if (p.hasProperty('android')) {
+                      def androidExt = p.extensions.findByName('android')
                       if (androidExt != null && androidExt.hasProperty('compileOptions')) {
-                          androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
-                          androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                          try {
+                              androidExt.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                              androidExt.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                          } catch (ignored) {
+                          }
                       }
                   }
 
-                  project.tasks.configureEach { task ->
+                  p.tasks.configureEach { task ->
                       if (task.class.name.contains('JavaCompile')) {
-                          task.sourceCompatibility = '17'
-                          task.targetCompatibility = '17'
+                          try {
+                              task.sourceCompatibility = '17'
+                              task.targetCompatibility = '17'
+                          } catch (ignored) {
+                          }
                       }
                       if (task.class.name.contains('KotlinCompile')) {
                           if (task.hasProperty('kotlinOptions') && task.kotlinOptions.hasProperty('jvmTarget')) {
-                              task.kotlinOptions.jvmTarget = '17'
+                              try {
+                                  task.kotlinOptions.jvmTarget = '17'
+                              } catch (ignored) {
+                              }
                           }
                           if (task.hasProperty('compilerOptions') && task.compilerOptions.hasProperty('jvmTarget')) {
                               try {
